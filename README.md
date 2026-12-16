@@ -1,0 +1,2 @@
+# waypoint
+show waypoint info

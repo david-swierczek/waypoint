@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Waypoint — where you're standing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #EDE9DC;
+    --paper-2: #E4DECE;
+    --ink: #202A22;
+    --ink-soft: #556058;
+    --line: #C9C0AC;
+    --moss: #4B6350;
+    --brass: #9C7233;
+    --brass-deep: #7C5A28;
+    --error: #8C3B2E;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100%;
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 80px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* subtle topographic contour lines, decorative */
+  .contours {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.35;
+  }
+
+  .card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 560px;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    box-shadow: 0 1px 0 rgba(32,42,34,0.04);
+    padding: 40px 40px 32px;
+  }
+
+  @media (max-width: 480px) {
+    .card { padding: 28px 22px 24px; }
+  }
+
+  header.masthead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+  }
+
+  .wordmark {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: 28px;
+    letter-spacing: 0.2px;
+    color: var(--ink);
+  }
+
+  .tagline {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    max-width: 220px;
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  .locate-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 30px;
+  }
+
+  button#locate {
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 500;
+    font-size: 14.5px;
+    color: var(--paper);
+    background: var(--moss);
+    border: none;
+    border-radius: 2px;
+    padding: 11px 20px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button#locate:hover { background: var(--ink); }
+  button#locate:disabled { background: var(--line); color: var(--ink-soft); cursor: default; }
+  button#locate:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+  #status {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+  #status.error { color: var(--error); }
+
+  .coord-hero {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: clamp(28px, 6vw, 38px);
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+    margin: 0 0 6px;
+    text-align: center;
+    word-break: break-word;
+  }
+
+  .accuracy {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--moss);
+    text-align: center;
+    margin-bottom: 26px;
+  }
+
+  .map-img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    margin: 0 0 6px;
+  }
+
+  .map-caption {
+    font-size: 11px;
+    color: var(--ink-soft);
+    text-align: center;
+    margin: 0 0 26px;
+  }
+
+  .rule {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 24px 0;
+  }
+
+  .time-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 10px;
+    column-gap: 18px;
+    font-size: 14.5px;
+    margin-bottom: 2px;
+  }
+
+  .time-grid dt {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    align-self: center;
+  }
+
+  .time-grid dd {
+    margin: 0;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 15px;
+  }
+
+  .place-grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 14px;
+    column-gap: 18px;
+    font-size: 20px;
+    margin-bottom: 22px;
+  }
+
+  .place-grid dt {
+    color: var(--ink-soft);
+    font-size: 12.5px;
+    align-self: center;
+  }
+
+  .place-grid dd {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    font-family: 'Fraunces', serif;
+    font-weight: 500;
+  }
+
+  .place-grid dd .sep {
+    color: var(--ink-soft);
+    margin: 0 2px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 400;
+  }
+
+  .place-grid a {
+    color: var(--brass-deep);
+    text-decoration: none;
+    font-size: 12.5px;
+    border-bottom: 1px solid var(--brass);
+    padding-bottom: 1px;
+  }
+  .place-grid a:hover { color: var(--ink); border-color: var(--ink); }
+
+  .value-empty { color: var(--ink-soft); font-style: italic; }
+
+  .footnote {
+    margin-top: 28px;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+  .footnote a { color: var(--ink-soft); }
+
+  .hidden { display: none !important; }
+
+  .build-stamp {
+    margin-top: 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--ink-soft);
+    letter-spacing: 0.2px;
+  }
+</style>
+</head>
+<body>
+
+<svg class="contours" viewBox="0 0 560 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+  <path d="M -50 120 C 100 80, 250 160, 400 100 S 650 60, 700 130" stroke="#4B6350" stroke-width="1" fill="none"/>
+  <path d="M -50 180 C 100 140, 250 220, 400 160 S 650 120, 700 190" stroke="#4B6350" stroke-width="1" fill="none"/>
+  <path d="M -50 640 C 120 700, 260 610, 420 680 S 620 740, 700 660" stroke="#4B6350" stroke-width="1" fill="none"/>
+  <path d="M -50 700 C 120 760, 260 670, 420 740 S 620 800, 700 720" stroke="#4B6350" stroke-width="1" fill="none"/>
+</svg>
+
+<div class="card">
+
+  <header class="masthead">
+    <div class="wordmark">Waypoint</div>
+    <div class="tagline" id="time-local">—</div>
+  </header>
+
+  <div class="locate-row">
+    <button id="locate">Locate me</button>
+    <div id="status">Waiting for your position.</div>
+  </div>
+
+  <div id="results" class="hidden">
+
+    <dl class="place-grid">
+      <dt>Location</dt>
+      <dd id="place-line">—</dd>
+    </dl>
+
+    <p class="coord-hero" id="coords">—</p>
+    <p class="accuracy" id="accuracy"></p>
+    <img class="map-img hidden" id="map-img" alt="OpenStreetMap view of the current coordinates">
+    <p class="map-caption hidden" id="map-caption">Map by Geoapify © OpenStreetMap contributors</p>
+
+    <hr class="rule">
+
+    <p class="footnote">
+      Location lookup by <a href="https://nominatim.openstreetmap.org/" target="_blank" rel="noopener">Nominatim</a>,
+      data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.
+      County and state names link to their Wikipedia pages.
+    </p>
+
+  </div>
+
+  <p class="build-stamp" id="build-stamp">Built on 20 September 2026 @ 10:41 CDT</p>
+
+</div>
+
+<script>
+  // Re-run the location lookup every 60 seconds, without reloading the page.
+  setInterval(() => requestLocation(), 60000);
+
+  const btn = document.getElementById('locate');
+  const statusEl = document.getElementById('status');
+  const results = document.getElementById('results');
+
+  const coordsEl = document.getElementById('coords');
+  const accuracyEl = document.getElementById('accuracy');
+  const mapImgEl = document.getElementById('map-img');
+  const mapCaptionEl = document.getElementById('map-caption');
+  const timeLocalEl = document.getElementById('time-local');
+  const placeLineEl = document.getElementById('place-line');
+
+  // Wikipedia slugs that don't follow the plain "State Name" pattern,
+  // because that title is already taken by something else on Wikipedia.
+  const WIKI_EXCEPTIONS = {
+    'Washington': 'Washington_(state)',
+    'Georgia': 'Georgia_(U.S._state)'
+  };
+
+  let clockTimer = null;
+
+  function formatCoord(value, posLabel, negLabel) {
+    const dir = value >= 0 ? posLabel : negLabel;
+    return `${Math.abs(value).toFixed(4)}° ${dir}`;
+  }
+
+  function formatDateTime(date, timeZone) {
+    // Built from individual parts (rather than one toLocaleDateString call)
+    // so the order is always "Weekday, D Month YYYY" no matter what order
+    // the browser's default locale would otherwise use.
+    const weekday = date.toLocaleDateString(undefined, { weekday: 'long', timeZone });
+    const day = date.toLocaleDateString(undefined, { day: 'numeric', timeZone });
+    const month = date.toLocaleDateString(undefined, { month: 'long', timeZone });
+    const year = date.toLocaleDateString(undefined, { year: 'numeric', timeZone });
+    const timePart = date.toLocaleTimeString(undefined, {
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      timeZone
+    });
+    return `${weekday}, ${day} ${month} ${year}, ${timePart}`;
+  }
+
+  function startClock() {
+    if (clockTimer) clearInterval(clockTimer);
+    const tick = () => {
+      timeLocalEl.textContent = formatDateTime(new Date(), undefined);
+    };
+    tick();
+    clockTimer = setInterval(tick, 1000);
+  }
+
+  async function reverseGeocode(lat, lon) {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1&zoom=14`;
+    const resp = await fetch(url, { headers: { 'Accept-Language': 'en' } });
+    if (!resp.ok) throw new Error('Reverse geocoding failed');
+    return resp.json();
+  }
+
+  function buildCountyLink(county, state) {
+    if (!county) return null;
+    // Wikipedia's convention for U.S. counties is "County Name, State".
+    const title = state ? `${county}, ${state}` : county;
+    const slug = title.replace(/ /g, '_');
+    return `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+  }
+
+  function buildStateWikiLink(state) {
+    if (!state) return null;
+    const slug = WIKI_EXCEPTIONS[state] || state.replace(/ /g, '_');
+    return `https://en.wikipedia.org/wiki/${encodeURIComponent(slug)}`;
+  }
+
+  let lastTown = null;
+  let lastCounty = null;
+  let lastState = null;
+  let audioCtx = null;
+
+  function extractTown(address) {
+    return address.city || address.town || address.village || address.hamlet || address.municipality || null;
+  }
+
+  function playBeep() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.value = 0.15;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.12);
+    } catch (e) {
+      // Audio isn't available (blocked, unsupported); fail silently.
+    }
+  }
+
+  function playBeeps(count) {
+    for (let i = 0; i < count; i++) {
+      setTimeout(playBeep, i * 250);
+    }
+  }
+
+  function renderPlace(address) {
+    const town = extractTown(address);
+    const zip = address.postcode || null;
+    const county = address.county || null;
+    const state = address.state || null;
+
+    placeLineEl.innerHTML = '';
+
+    // Town (ZIP)
+    const townSpan = document.createElement('span');
+    if (town && zip) {
+      townSpan.textContent = `${town} (${zip})`;
+    } else if (town) {
+      townSpan.textContent = `${town} (no zip)`;
+    } else if (zip) {
+      townSpan.textContent = `(${zip})`;
+    } else {
+      townSpan.innerHTML = '<span class="value-empty">town not found</span>';
+    }
+    placeLineEl.appendChild(townSpan);
+
+    const sep1 = document.createElement('span');
+    sep1.className = 'sep';
+    sep1.textContent = ' / ';
+    placeLineEl.appendChild(sep1);
+
+    // County, hyperlinked to a best-effort county government site
+    if (county) {
+      const countyLink = buildCountyLink(county, state);
+      const a = document.createElement('a');
+      a.textContent = county;
+      if (countyLink) { a.href = countyLink; a.target = '_blank'; a.rel = 'noopener'; }
+      placeLineEl.appendChild(a);
+    } else {
+      const span = document.createElement('span');
+      span.innerHTML = '<span class="value-empty">county not found</span>';
+      placeLineEl.appendChild(span);
+    }
+
+    const sep2 = document.createElement('span');
+    sep2.className = 'sep';
+    sep2.textContent = ' / ';
+    placeLineEl.appendChild(sep2);
+
+    // State, hyperlinked to its Wikipedia page
+    if (state) {
+      const stateLink = buildStateWikiLink(state);
+      const a = document.createElement('a');
+      a.textContent = state;
+      if (stateLink) { a.href = stateLink; a.target = '_blank'; a.rel = 'noopener'; }
+      placeLineEl.appendChild(a);
+    } else {
+      const span = document.createElement('span');
+      span.innerHTML = '<span class="value-empty">state not found</span>';
+      placeLineEl.appendChild(span);
+    }
+  }
+
+  // Geoapify Static Maps API — sign up for a free key at
+  // https://www.geoapify.com/ and paste it here.
+  const GEOAPIFY_API_KEY = '7113cc5c052d41d2b14cc3ec54524d09';
+
+  function buildMapUrl(lat, lon) {
+    const params = new URLSearchParams({
+      style: 'osm-carto',
+      width: '560',
+      height: '320',
+      center: `lonlat:${lon},${lat}`,
+      zoom: '10',
+      marker: `lonlat:${lon},${lat};color:#a87c33;size:large`,
+      apiKey: GEOAPIFY_API_KEY
+    });
+    return `https://maps.geoapify.com/v1/staticmap?${params.toString()}`;
+  }
+
+  function handlePosition(position) {
+    const { latitude, longitude, accuracy } = position.coords;
+
+    coordsEl.textContent = `${formatCoord(latitude, 'N', 'S')}, ${formatCoord(longitude, 'E', 'W')}`;
+    accuracyEl.textContent = `accuracy \u00B1 ${Math.round(accuracy)} m`;
+
+    mapImgEl.onerror = () => {
+      mapImgEl.classList.add('hidden');
+      mapCaptionEl.classList.add('hidden');
+    };
+    mapImgEl.onload = () => {
+      mapImgEl.classList.remove('hidden');
+      mapCaptionEl.classList.remove('hidden');
+    };
+    mapImgEl.src = buildMapUrl(latitude, longitude);
+
+    results.classList.remove('hidden');
+    startClock();
+
+    statusEl.textContent = 'Looking up your location…';
+    statusEl.classList.remove('error');
+
+    reverseGeocode(latitude, longitude)
+      .then(data => {
+        const address = data.address || {};
+        const newTown = extractTown(address);
+        const newCounty = address.county || null;
+        const newState = address.state || null;
+
+        if (lastTown !== null && newTown !== lastTown) {
+          playBeeps(2);
+        }
+        if (lastCounty !== null && newCounty !== lastCounty) {
+          playBeeps(3);
+        }
+        if (lastState !== null && newState !== lastState) {
+          playBeeps(4);
+        }
+        lastTown = newTown;
+        lastCounty = newCounty;
+        lastState = newState;
+
+        renderPlace(address);
+        const stamp = new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        statusEl.textContent = `Position updated at ${stamp}.`;
+      })
+      .catch(() => {
+        statusEl.textContent = 'Got your coordinates, but the place lookup failed. You can try again.';
+        statusEl.classList.add('error');
+      })
+      .finally(() => {
+        btn.disabled = false;
+        btn.textContent = 'Refresh position';
+      });
+  }
+
+  function handleError(err) {
+    btn.disabled = false;
+    btn.textContent = 'Locate me';
+    statusEl.classList.add('error');
+    if (err.code === err.PERMISSION_DENIED) {
+      statusEl.textContent = 'Location access was blocked. Allow it in your browser\u2019s site settings, then try again.';
+    } else if (err.code === err.POSITION_UNAVAILABLE) {
+      statusEl.textContent = 'Your position isn\u2019t available right now. Try again in a moment.';
+    } else if (err.code === err.TIMEOUT) {
+      statusEl.textContent = 'Finding your position took too long. Try again.';
+    } else {
+      statusEl.textContent = 'Something went wrong getting your position.';
+    }
+  }
+
+  function requestLocation() {
+    if (!('geolocation' in navigator)) {
+      statusEl.textContent = 'This browser doesn\u2019t support geolocation.';
+      statusEl.classList.add('error');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Locating…';
+    statusEl.classList.remove('error');
+    statusEl.textContent = 'Requesting permission…';
+
+    navigator.geolocation.getCurrentPosition(handlePosition, handleError, {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0
+    });
+  }
+
+  btn.addEventListener('click', requestLocation);
+
+  // Get a position as soon as the page loads, so the 60s auto-refresh
+  // keeps showing a current fix without requiring a click each time.
+  requestLocation();
+</script>
+
+</body>
+</html>
